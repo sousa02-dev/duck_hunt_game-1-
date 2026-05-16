@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duck Hunt - NES Classic</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Press Start 2P', monospace;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: linear-gradient(to bottom, #5C94FC 0%, #87CEEB 100%);
+            cursor: crosshair;
+            overflow: hidden;
+        }
+
+        .ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 20%;
+            background: linear-gradient(to bottom, #7CFC00 0%, #228B22 30%, #006400 100%);
+        }
+
+        .tree {
+            position: absolute;
+            bottom: 20%;
+        }
+
+        .duck {
+            position: absolute;
+            cursor: crosshair;
+            z-index: 10;
+            transition: none;
+            pointer-events: auto;
+        }
+        
+        .duck.flying {
+            pointer-events: auto;
+        }
+        
+        .duck.hit, .duck.falling {
+            pointer-events: none;
+        }
+
+        .dog {
+            position: absolute;
+            bottom: 22%;
+            transition: all 0.3s;
+            z-index: 5;
+        }
+
+        .grass-patch {
+            position: absolute;
+            bottom: 18%;
+        }
+
+        .hud {
+            position: absolute;
+            z-index: 20;
+        }
+
+        .score-display {
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.5rem 1.5rem;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 0.5rem;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .score-text {
+            color: white;
+            font-size: 1.5rem;
+            letter-spacing: 0.2rem;
+        }
+
+        .timer {
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 0.5rem 1rem;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 0.5rem;
+            border: 2px solid #ef4444;
+        }
+
+        .timer-text {
+            font-size: 1.5rem;
+            color: white;
+        }
+
+        .timer-text.warning {
+            color: #ef4444;
+            animation: pulse 1s infinite;
+        }
+
+        .ammo-container {
+            top: 1rem;
+            right: 1rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .bullet {
+            width: 1.25rem;
+            height: 2.5rem;
+            border-radius: 0.125rem;
+            border: 2px solid;
+        }
+
+        .bullet.loaded {
+            background: #dc2626;
+            border-color: #f87171;
+        }
+
+        .bullet.empty {
+            background: #4b5563;
+            border-color: #6b7280;
+        }
+
+        .round-display {
+            top: 1rem;
+            left: 1rem;
+            padding: 0.25rem 0.75rem;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 0.25rem;
+            border: 1px solid #eab308;
+            color: #facc15;
+            font-size: 0.875rem;
+        }
+
+        .ducks-hit {
+            top: 4rem;
+            left: 1rem;
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .duck-indicator {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+        }
+
+        .duck-indicator.hit {
+            background: #22c55e;
+        }
+
+        .duck-indicator.missed {
+            background: #4b5563;
+        }
+
+        .sound-toggle {
+            position: absolute;
+            bottom: 1rem;
+            right: 1rem;
+            z-index: 20;
+            padding: 0.5rem;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            color: white;
+            font-size: 1.5rem;
+        }
+
+        .menu-screen, .gameover-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .menu-content {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .game-title {
+            font-size: 3rem;
+            color: #facc15;
+            text-shadow: 4px 4px 0 #000, -2px -2px 0 #000;
+            animation: pulse 2s infinite;
+            margin-bottom: 0.5rem;
+        }
+
+        .game-subtitle {
+            color: white;
+            font-size: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .high-score {
+            color: #fde047;
+            font-size: 0.875rem;
+            margin: 1rem 0;
+        }
+
+        .btn {
+            padding: 1.5rem 2rem;
+            font-size: 1.25rem;
+            border: 4px solid;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-family: 'Press Start 2P', monospace;
+            transition: transform 0.2s;
+            margin: 0.5rem;
+        }
+
+        .btn:hover {
+            transform: scale(1.05);
+        }
+
+        .btn-start {
+            background: #dc2626;
+            color: white;
+            border-color: #f87171;
+        }
+
+        .btn-menu {
+            background: #4b5563;
+            color: white;
+            border-color: #9ca3af;
+        }
+
+        .btn-play-again {
+            background: #16a34a;
+            color: white;
+            border-color: #4ade80;
+        }
+
+        .instructions {
+            color: white;
+            font-size: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .instructions p {
+            margin: 0.25rem 0;
+        }
+
+        .duck-animation {
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .stats {
+            color: white;
+            font-size: 0.875rem;
+            margin: 1rem 0;
+        }
+
+        .stats p {
+            margin: 0.5rem 0;
+        }
+
+        .new-high-score {
+            color: #4ade80;
+            font-size: 1.125rem;
+            animation: pulse 1s infinite;
+            margin: 1rem 0;
+        }
+
+        @media (max-width: 768px) {
+            .game-title {
+                font-size: 2rem;
+            }
+            .score-text, .timer-text {
+                font-size: 1rem;
+            }
+            .btn {
+                font-size: 1rem;
+                padding: 1rem 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Trees -->
+        <div id="trees-container"></div>
+        
+        <!-- Ground -->
+        <div class="ground"></div>
+        
+        <!-- Grass patches -->
+        <div id="grass-container"></div>
+        
+        <!-- Dog -->
+        <div id="dog" class="dog hidden"></div>
+        
+        <!-- Ducks -->
+        <div id="ducks-container"></div>
+        
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud score-display">
+                <span class="score-text" id="score">0000000</span>
+            </div>
+            <div class="hud timer">
+                <span class="timer-text" id="timer">60</span>
+            </div>
+            <div class="hud ammo-container" id="ammo"></div>
+            <div class="hud round-display" id="round">R1</div>
+            <div class="hud ducks-hit" id="ducks-hit"></div>
+        </div>
+        
+        <button class="sound-toggle" id="sound-toggle">🔊</button>
+        
+        <!-- Menu Screen -->
+        <div id="menu-screen" class="menu-screen">
+            <div class="menu-content">
+                <h1 class="game-title">DUCK HUNT</h1>
+                <p class="game-subtitle">NES CLASSIC</p>
+                
+                <svg width="96" height="96" viewBox="0 0 24 24" class="duck-animation">
+                    <ellipse cx="12" cy="14" rx="6" ry="4" fill="#8B4513"/>
+                    <circle cx="16" cy="10" r="4" fill="#228B22"/>
+                    <path d="M19,10 L24,9 L24,11 L19,10" fill="#FFA500"/>
+                    <circle cx="17" cy="9" r="1" fill="white"/>
+                    <circle cx="17.3" cy="9" r="0.5" fill="black"/>
+                    <path d="M8,12 L2,8 L8,10" fill="#654321"/>
+                </svg>
+                
+                <div class="high-score" id="menu-high-score"></div>
+                
+                <button class="btn btn-start" id="start-btn">📱 START</button>
+                
+                <div class="instructions">
+                    <p>TAP/CLICK TO SHOOT</p>
+                    <p>HIT DUCKS FOR POINTS</p>
+                    <p>3 SHOTS PER RELOAD</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Game Over Screen -->
+        <div id="gameover-screen" class="gameover-screen hidden">
+            <div class="menu-content">
+                <h2 class="game-title" style="color: #ef4444;">GAME OVER</h2>
+                
+                <div style="margin: 2rem 0;">
+                    <p style="color: #facc15; font-size: 1.25rem; margin-bottom: 0.5rem;">SCORE</p>
+                    <p style="color: white; font-size: 2rem;" id="final-score">0000000</p>
+                </div>
+                
+                <div class="new-high-score hidden" id="new-high-score">NEW HIGH SCORE!</div>
+                
+                <div class="stats" id="game-stats"></div>
+                
+                <div>
+                    <button class="btn btn-play-again" id="play-again-btn">PLAY AGAIN</button>
+                    <button class="btn btn-menu" id="menu-btn">MENU</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        let gameState = 'menu';
+        let score = 0;
+        let timeLeft = 60;
+        let ammo = 3;
+        let round = 1;
+        let ducks = [];
+        let dogState = 'hidden';
+        let dogX = 50;
+        let ducksHit = 0;
+        let ducksMissed = 0;
+        let soundEnabled = true;
+        let highScore = parseInt(localStorage.getItem('duckHuntHighScore') || '0');
+        let duckId = 0;
+        let audioCtx = null;
+        let gameInterval = null;
+        let spawnInterval = null;
+        let moveInterval = null;
+
+        // DOM elements
+        const gameContainer = document.getElementById('game-container');
+        const ducksContainer = document.getElementById('ducks-container');
+        const dogElement = document.getElementById('dog');
+        const menuScreen = document.getElementById('menu-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+        const hud = document.getElementById('hud');
+
+        // Initialize audio
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Sound functions
+        function playSound(type) {
+            if (!soundEnabled || !audioCtx) return;
+
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const sounds = {
+                shoot: { freq: [[150, 0], [50, 0.1]], type: 'square', duration: 0.1, gain: 0.3 },
+                hit: { freq: [[800, 0], [200, 0.15]], type: 'square', duration: 0.15, gain: 0.3 },
+                quack: { freq: [[300, 0], [350, 0.1], [300, 0.2]], type: 'square', duration: 0.3, gain: 0.2 },
+                miss: { freq: [[200, 0], [100, 0.3]], type: 'sawtooth', duration: 0.3, gain: 0.2 },
+                gameOver: { freq: [[400, 0], [300, 0.2], [200, 0.4], [100, 0.6]], type: 'square', duration: 0.8, gain: 0.3 },
+                start: { freq: [[262, 0], [330, 0.1], [392, 0.2], [523, 0.3]], type: 'square', duration: 0.5, gain: 0.3 }
+            };
+
+            const sound = sounds[type];
+            if (!sound) return;
+
+            oscillator.type = sound.type;
+            sound.freq.forEach(([freq, time]) => {
+                oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime + time);
+            });
+
+            gainNode.gain.setValueAtTime(sound.gain, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + sound.duration);
+            
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + sound.duration);
+        }
+
+        // Initialize trees
+        function initTrees() {
+            const treesContainer = document.getElementById('trees-container');
+            [8, 22, 35, 50, 65, 78, 92].forEach((x, i) => {
+                const height = 80 + (i % 3) * 20;
+                const tree = document.createElement('div');
+                tree.className = 'tree';
+                tree.style.left = x + '%';
+                tree.innerHTML = `<svg width="40" height="${height}" viewBox="0 0 20 ${height/2}">
+                    <rect x="8" y="${height/4}" width="4" height="${height/4}" fill="#8B7355"/>
+                    ${Array.from({length: Math.floor(height/20)}, (_, j) => `
+                        <line x1="10" y1="${5 + j * 10}" x2="${j % 2 === 0 ? 2 : 18}" y2="${8 + j * 10}" stroke="#9ACD32" stroke-width="2"/>
+                        <line x1="10" y1="${5 + j * 10}" x2="${j % 2 === 0 ? 18 : 2}" y2="${8 + j * 10}" stroke="#9ACD32" stroke-width="2"/>
+                    `).join('')}
+                </svg>`;
+                treesContainer.appendChild(tree);
+            });
+        }
+
+        // Initialize grass
+        function initGrass() {
+            const grassContainer = document.getElementById('grass-container');
+            grassContainer.style.position = 'absolute';
+            grassContainer.style.bottom = '18%';
+            grassContainer.style.width = '100%';
+            grassContainer.style.height = '5%';
+            grassContainer.style.overflow = 'hidden';
+
+            for (let i = 0; i < 30; i++) {
+                const grass = document.createElement('div');
+                grass.className = 'grass-patch';
+                grass.style.left = `${(i * 3.5) + Math.random() * 2}%`;
+                grass.style.bottom = `${Math.random() * 50}%`;
+                grass.innerHTML = `<svg width="20" height="15" viewBox="0 0 20 15">
+                    <path d="M5,15 Q5,8 3,0" fill="none" stroke="#7CFC00" stroke-width="2"/>
+                    <path d="M10,15 Q10,5 8,0" fill="none" stroke="#7CFC00" stroke-width="2"/>
+                    <path d="M15,15 Q15,8 17,0" fill="none" stroke="#7CFC00" stroke-width="2"/>
+                </svg>`;
+                grassContainer.appendChild(grass);
+            }
+        }
+
+        // Update HUD
+        function updateHUD() {
+            document.getElementById('score').textContent = score.toString().padStart(7, '0');
+            document.getElementById('timer').textContent = timeLeft;
+            document.getElementById('timer').className = timeLeft <= 10 ? 'timer-text warning' : 'timer-text';
+            document.getElementById('round').textContent = 'R' + round;
+
+            // Update ammo
+            const ammoContainer = document.getElementById('ammo');
+            ammoContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const bullet = document.createElement('div');
+                bullet.className = i < ammo ? 'bullet loaded' : 'bullet empty';
+                ammoContainer.appendChild(bullet);
+            }
+
+            // Update ducks hit indicators
+            const ducksHitContainer = document.getElementById('ducks-hit');
+            ducksHitContainer.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const indicator = document.createElement('div');
+                indicator.className = i < (ducksHit % 10) ? 'duck-indicator hit' : 'duck-indicator missed';
+                ducksHitContainer.appendChild(indicator);
+            }
+        }
+
+        // Start game
+        function startGame() {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            playSound('start');
+
+            gameState = 'playing';
+            score = 0;
+            timeLeft = 60;
+            ammo = 3;
+            round = 1;
+            ducks = [];
+            ducksHit = 0;
+            ducksMissed = 0;
+            dogState = 'hidden';
+
+            menuScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            ducksContainer.innerHTML = '';
+            dogElement.classList.add('hidden');
+
+            updateHUD();
+
+            // Game timer
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                updateHUD();
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            // Spawn ducks
+            spawnDucks();
+
+            // Move ducks
+            moveInterval = setInterval(moveDucks, 30);
+
+            // Try fullscreen
+            if (gameContainer.requestFullscreen) {
+                gameContainer.requestFullscreen().catch(() => {});
+            }
+        }
+
+        // Spawn ducks
+        function spawnDucks() {
+            spawnDuck();
+            const spawnTime = Math.max(2000 - round * 200, 800);
+            spawnInterval = setTimeout(spawnDucks, spawnTime);
+        }
+
+        function spawnDuck() {
+            const id = duckId++;
+            const side = Math.random() > 0.5 ? 'left' : 'right';
+            const duck = {
+                id,
+                x: side === 'left' ? -5 : 105,
+                y: 20 + Math.random() * 40,
+                vx: (side === 'left' ? 1 : -1) * (0.3 + Math.random() * 0.3 + round * 0.05),
+                vy: (Math.random() - 0.5) * 0.3,
+                state: 'flying',
+                frame: 0
+            };
+
+            ducks.push(duck);
+            playSound('quack');
+
+            const duckEl = document.createElement('div');
+            duckEl.className = 'duck flying';
+            duckEl.id = 'duck-' + id;
+            duckEl.style.pointerEvents = 'auto';
+            duckEl.addEventListener('click', (e) => {
+                e.stopPropagation();
+                shootDuck(id);
+            });
+            ducksContainer.appendChild(duckEl);
+            renderDuck(duck);
+        }
+
+        // Render duck
+        function renderDuck(duck) {
+            const duckEl = document.getElementById('duck-' + duck.id);
+            if (!duckEl) return;
+
+            let transform = '';
+            if (duck.vx < 0) transform = 'scaleX(-1)';
+            if (duck.state === 'hit' || duck.state === 'falling') transform += ' rotate(180deg)';
+
+            duckEl.style.left = duck.x + '%';
+            duckEl.style.top = duck.y + '%';
+            duckEl.style.transform = transform;
+            
+            // Update class based on state
+            duckEl.className = 'duck ' + duck.state;
+
+            const wingPositions = ['M8,12 L2,8 L8,10', 'M8,12 L2,12 L8,12', 'M8,12 L2,16 L8,14'];
+
+            if (duck.state === 'flying') {
+                duckEl.style.pointerEvents = 'auto';
+                duckEl.innerHTML = `<svg width="48" height="48" viewBox="0 0 24 24" style="pointer-events: none;">
+                    <ellipse cx="12" cy="14" rx="6" ry="4" fill="#8B4513"/>
+                    <circle cx="16" cy="10" r="4" fill="#228B22"/>
+                    <path d="M19,10 L24,9 L24,11 L19,10" fill="#FFA500"/>
+                    <circle cx="17" cy="9" r="1" fill="white"/>
+                    <circle cx="17.3" cy="9" r="0.5" fill="black"/>
+                    <path d="${wingPositions[duck.frame % 3]}" fill="#654321" stroke="#4a3728" stroke-width="0.5"/>
+                </svg>`;
+            } else {
+                duckEl.style.pointerEvents = 'none';
+                duckEl.innerHTML = `<svg width="48" height="48" viewBox="0 0 24 24" style="pointer-events: none;">
+                    <ellipse cx="12" cy="12" rx="6" ry="4" fill="#8B4513"/>
+                    <circle cx="12" cy="8" r="4" fill="#228B22"/>
+                    <path d="M12,4 L14,2 L10,2 L12,4" fill="#FFA500"/>
+                    <line x1="8" y1="16" x2="6" y2="20" stroke="#FFA500" stroke-width="2"/>
+                    <line x1="16" y1="16" x2="18" y2="20" stroke="#FFA500" stroke-width="2"/>
+                    <text x="10" y="9" font-size="4" fill="white">X</text>
+                    <text x="13" y="9" font-size="4" fill="white">X</text>
+                </svg>`;
+            }
+        }
+
+        // Move ducks
+        function moveDucks() {
+            if (gameState !== 'playing') return;
+
+            ducks = ducks.filter(duck => {
+                if (duck.state === 'flying') {
+                    duck.frame++;
+                    if (duck.y < 10 || duck.y > 55) duck.vy = -duck.vy;
+                    duck.x += duck.vx;
+                    duck.y += duck.vy;
+
+                    if (duck.x < -10 || duck.x > 110) {
+                        ducksMissed++;
+                        showDog('laughing', 50);
+                        playSound('miss');
+                        const duckEl = document.getElementById('duck-' + duck.id);
+                        if (duckEl) duckEl.remove();
+                        return false;
+                    }
+                } else if (duck.state === 'falling') {
+                    duck.y += 2;
+                    if (duck.y > 80) {
+                        const duckEl = document.getElementById('duck-' + duck.id);
+                        if (duckEl) duckEl.remove();
+                        return false;
+                    }
+                }
+
+                renderDuck(duck);
+                return true;
+            });
+        }
+
+        // Show dog
+        function showDog(state, x) {
+            dogState = state;
+            dogX = x;
+            dogElement.classList.remove('hidden');
+            dogElement.style.left = x + '%';
+            dogElement.style.transform = 'translateX(-50%)';
+
+            let dogHTML = '';
+            if (state === 'celebrating') {
+                dogHTML = `<svg width="64" height="80" viewBox="0 0 32 40">
+                    <ellipse cx="16" cy="25" rx="8" ry="6" fill="#D2691E"/>
+                    <ellipse cx="16" cy="14" rx="6" ry="5" fill="#D2691E"/>
+                    <ellipse cx="10" cy="10" rx="3" ry="4" fill="#8B4513"/>
+                    <ellipse cx="22" cy="10" rx="3" ry="4" fill="#8B4513"/>
+                    <ellipse cx="16" cy="17" rx="3" ry="2" fill="#F5DEB3"/>
+                    <ellipse cx="16" cy="16" rx="1.5" ry="1" fill="black"/>
+                    <circle cx="13" cy="13" r="1.5" fill="white"/>
+                    <circle cx="19" cy="13" r="1.5" fill="white"/>
+                    <circle cx="13.3" cy="13" r="0.8" fill="black"/>
+                    <circle cx="19.3" cy="13" r="0.8" fill="black"/>
+                    <rect x="11" y="28" width="3" height="8" fill="#D2691E" rx="1"/>
+                    <rect x="18" y="28" width="3" height="8" fill="#D2691E" rx="1"/>
+                    <g transform="translate(24, 5)">
+                        <ellipse cx="0" cy="4" rx="4" ry="2.5" fill="#8B4513"/>
+                        <circle cx="2" cy="2" r="2.5" fill="#228B22"/>
+                    </g>
+                </svg>`;
+            } else if (state === 'laughing') {
+                dogHTML = `<svg width="64" height="80" viewBox="0 0 32 40">
+                    <ellipse cx="16" cy="28" rx="8" ry="6" fill="#D2691E"/>
+                    <ellipse cx="16" cy="17" rx="6" ry="5" fill="#D2691E"/>
+                    <ellipse cx="10" cy="13" rx="3" ry="4" fill="#8B4513"/>
+                    <ellipse cx="22" cy="13" rx="3" ry="4" fill="#8B4513"/>
+                    <ellipse cx="16" cy="20" rx="3" ry="2" fill="#F5DEB3"/>
+                    <ellipse cx="16" cy="19" rx="1.5" ry="1" fill="black"/>
+                    <path d="M11,15 Q13,13 15,15" fill="none" stroke="black" stroke-width="1"/>
+                    <path d="M17,15 Q19,13 21,15" fill="none" stroke="black" stroke-width="1"/>
+                    <ellipse cx="16" cy="23" rx="2" ry="1.5" fill="#8B0000"/>
+                    <rect x="8" y="30" width="3" height="6" fill="#D2691E" rx="1"/>
+                    <rect x="21" y="30" width="3" height="6" fill="#D2691E" rx="1"/>
+                </svg>`;
+            }
+
+            dogElement.innerHTML = dogHTML;
+
+            setTimeout(() => {
+                dogElement.classList.add('hidden');
+            }, state === 'celebrating' ? 1200 : 1500);
+        }
+
+        // Shoot
+        function shoot(e) {
+            if (gameState !== 'playing' || ammo <= 0) return;
+
+            playSound('shoot');
+            ammo--;
+            updateHUD();
+
+            if (ammo === 0) {
+                setTimeout(() => {
+                    if (gameState === 'playing') {
+                        ammo = 3;
+                        updateHUD();
+                    }
+                }, 1000);
+            }
+        }
+
+        // Shoot duck
+        function shootDuck(id) {
+            if (ammo <= 0) return;
+
+            const duck = ducks.find(d => d.id === id);
+            if (!duck || duck.state !== 'flying') return;
+
+            playSound('hit');
+            duck.state = 'hit';
+
+            setTimeout(() => {
+                duck.state = 'falling';
+            }, 300);
+
+            score += 100 * round;
+            ducksHit++;
+            updateHUD();
+
+            if (ducksHit % 10 === 0) round++;
+
+            setTimeout(() => {
+                showDog('celebrating', duck.x);
+            }, 800);
+        }
+
+        // End game
+        function endGame() {
+            gameState = 'gameOver';
+            playSound('gameOver');
+
+            clearInterval(gameInterval);
+            clearTimeout(spawnInterval);
+            clearInterval(moveInterval);
+
+            hud.classList.add('hidden');
+            gameoverScreen.classList.remove('hidden');
+
+            document.getElementById('final-score').textContent = score.toString().padStart(7, '0');
+            document.getElementById('game-stats').innerHTML = `
+                <p>DUCKS HIT: ${ducksHit}</p>
+                <p>DUCKS MISSED: ${ducksMissed}</p>
+                <p>ROUND: ${round}</p>
+            `;
+
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('duckHuntHighScore', highScore.toString());
+                document.getElementById('new-high-score').classList.remove('hidden');
+            }
+        }
+
+        // Event listeners
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('play-again-btn').addEventListener('click', startGame);
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            gameState = 'menu';
+            menuScreen.classList.remove('hidden');
+            gameoverScreen.classList.add('hidden');
+            hud.classList.add('hidden');
+        });
+
+        document.getElementById('sound-toggle').addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        gameContainer.addEventListener('click', shoot);
+
+        // Update high score display
+        function updateHighScoreDisplay() {
+            const highScoreEl = document.getElementById('menu-high-score');
+            if (highScore > 0) {
+                highScoreEl.textContent = 'HIGH SCORE: ' + highScore.toString().padStart(7, '0');
+            }
+        }
+
+        // Initialize
+        initTrees();
+        initGrass();
+        updateHighScoreDisplay();
+    </script>
+</body>
+</html>
